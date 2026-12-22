@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Gallery</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d27;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    header {
+      max-width: 1200px;
+      margin: 0 auto 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid #2e3345;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    .grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+    .item {
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+    }
+    .item img, .item video {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      display: block;
+      background: #000;
+    }
+    .caption {
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px;
+      grid-column: 1 / -1;
+    }
+    /* Lightbox */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 999;
+    }
+    #lightbox.open { display: flex; }
+    #lightbox img, #lightbox video {
+      max-width: 95vw;
+      max-height: 90vh;
+      border-radius: 8px;
+    }
+    #closeBtn {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      font-size: 20px;
+      background: rgba(255,255,255,0.12);
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Media Gallery</h1>
+    <div class="filters">
+      <button class="active" data-filter="all">All</button>
+      <button data-filter="image">Photos & GIFs</button>
+      <button data-filter="video">Videos</button>
+    </div>
+  </header>
+
+  <main id="gallery" class="grid">
+    <div class="empty">Loading media...</div>
+  </main>
+
+  <div id="lightbox">
+    <button id="closeBtn" title="Close">✕</button>
+    <div id="lightboxContent"></div>
+  </div>
+
+  <script>
+    const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
+    const VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogg|ogv)$/i;
+
+    let allFiles = [];
+
+    function getType(file) {
+      if (IMAGE_EXT.test(file)) return 'image';
+      if (VIDEO_EXT.test(file)) return 'video';
+      return null;
+    }
+
+    function openLightbox(src, type) {
+      const box = document.getElementById('lightbox');
+      const content = document.getElementById('lightboxContent');
+      content.innerHTML = '';
+      if (type === 'video') {
+        const v = document.createElement('video');
+        v.src = src;
+        v.controls = true;
+        v.autoplay = true;
+        content.appendChild(v);
+      } else {
+        const img = document.createElement('img');
+        img.src = src;
+        content.appendChild(img);
+      }
+      box.classList.add('open');
+    }
+
+    document.getElementById('closeBtn').onclick = () => {
+      document.getElementById('lightbox').classList.remove('open');
+      document.getElementById('lightboxContent').innerHTML = '';
+    };
+    document.getElementById('lightbox').onclick = (e) => {
+      if (e.target.id === 'lightbox') document.getElementById('closeBtn').click();
+    };
+
+    function render(filter = 'all') {
+      const gallery = document.getElementById('gallery');
+      gallery.innerHTML = '';
+      const filtered = allFiles.filter(f => {
+        const t = getType(f);
+        return t && (filter === 'all' || filter === t);
+      });
+
+      if (!filtered.length) {
+        gallery.innerHTML = '<div class="empty">No matching media files found.</div>';
+        return;
+      }
+
+      filtered.forEach(file => {
+        const type = getType(file);
+        const card = document.createElement('div');
+        card.className = 'item';
+
+        if (type === 'video') {
+          const v = document.createElement('video');
+          v.src = file;
+          v.muted = true;
+          v.preload = 'metadata';
+          card.appendChild(v);
+        } else {
+          const img = document.createElement('img');
+          img.src = file;
+          img.loading = 'lazy';
+          img.alt = file;
+          card.appendChild(img);
+        }
+
+        const cap = document.createElement('div');
+        cap.className = 'caption';
+        cap.textContent = file.split('/').pop();
+        card.appendChild(cap);
+
+        card.onclick = () => openLightbox(file, type);
+        gallery.appendChild(card);
+      });
+    }
+
+    document.querySelectorAll('.filters button').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        render(btn.dataset.filter);
+      };
+    });
+
+    fetch('./media.json')
+      .then(r => r.json())
+      .then(files => {
+        allFiles = files;
+        render('all');
+      })
+      .catch(() => {
+        document.getElementById('gallery').innerHTML =
+          '<div class="empty">Could not load <code>media.json</code>. Run <code>node generate-media.js</code> first.</div>';
+      });
+  </script>
+</body>
+</html>
